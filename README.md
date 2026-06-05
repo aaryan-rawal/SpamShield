@@ -1,4 +1,4 @@
-🚀 SpamShield v3 — Intelligent Spam Detection System
+🚀 SpamShield — Intelligent Spam Detection System
 B.Tech Project | GLA University, Mathura (2025–26)
 Team: Aaryan Rawal, Aditya Kumar, Aryan Prakash, Ram Prakash Pandey
 
