@@ -1,179 +1,121 @@
-🚀 SpamShield — Intelligent Spam Detection System
-B.Tech Project | GLA University, Mathura (2025–26)
-Team: Aaryan Rawal, Aditya Kumar, Aryan Prakash, Ram Prakash Pandey
+# SpamShield
 
-🔥 Overview
-SpamShield is an NLP-powered spam detection web application that classifies messages as Spam or Ham using machine learning.
-It combines advanced preprocessing, dynamic dataset fetching, and real-time prediction APIs into a full-stack deployable system.
+[Try the live demo](https://spamshield-spamshield-ai.onrender.com/) · [Evaluation report](model/train_meta.json) · [Deployment guide](SECURITY-SETUP.md)
 
-✨ Key Features
-🧠 Intelligent NLP Pipeline
-POS-aware lemmatization (context-based word normalization)
+SpamShield classifies SMS messages as **Spam** or **Ham** (legitimate). On a held-out set of 1,014 messages, it caught **113 of 120 spam messages** and flagged **8 of 894 legitimate messages**.
 
-Semantic token handling (__url__, __phone__, __money__)
+Choose **Spam Sample** or **Ham Sample** to try the classifier without sharing a private message. The first prediction may take a few seconds while the service loads the model.
 
-Spam-sensitive stopword filtering (keeps words like free, win, urgent)
+## How a prediction works
 
-📊 Machine Learning
-TF-IDF Vectorization
+1. The browser sends the message to a Flask endpoint. The server accepts up to 2,000 characters.
+2. [NLP preprocessing](ml/prep.py) replaces URLs, phone numbers and monetary amounts with tokens. NLTK tags parts of speech and lemmatizes words while retaining spam cues such as “free” and “urgent”.
+3. A fitted TF-IDF vectorizer encodes single words and adjacent word pairs. Logistic regression predicts the label and returns a confidence score.
+4. The interface highlights phrases from a [separate keyword list](app/pred.py). These highlights are reading aids. They do not measure how much each word influenced the model.
 
-Trained classification model (saved as model.pkl)
+## Evaluation
 
-Confidence score + keyword extraction
+The [cached SMS dataset](data/spam_cache.csv) contained 5,574 records. The [training pipeline](ml/train.py) removed 403 exact duplicates, 9 messages that became empty and 95 additional duplicates after normalization. It split the remaining **5,067 messages** into 4,053 training and 1,014 test examples using a stratified split with seed 42.
 
-🌐 Dynamic Dataset System
-Auto-fetch dataset from internet (UCI / GitHub)
+### Choosing the model
 
-Local caching for performance
+Only 120 of the 1,014 test messages were spam. To balance false alarms against missed spam, the selection criterion was mean spam F1 across five stratified folds of the training data. Each fold fitted its own TF-IDF vocabulary and weights using only its training portion.
 
-Fallback mechanism (no crashes if offline)
+| Classifier | Mean validation accuracy | Mean spam F1 |
+| --- | ---: | ---: |
+| Complement Naive Bayes | 97.61% | 90.27% |
+| Linear SVM | 98.67% | 94.27% |
+| **Logistic regression** | **98.67%** | **94.29%** |
 
-🔁 Live Model Retraining
-/api/refresh → retrain model without restarting server
+Logistic regression narrowly led on spam F1. The pipeline refitted it on all 4,053 training examples before evaluating the held-out set.
 
-Background processing (async)
+### Held-out results
 
-📈 Model Transparency
-/api/model-info endpoint
+| Accuracy | Spam precision | Spam recall | Spam F1 |
+| ---: | ---: | ---: | ---: |
+| **98.52%** | **93.39%** | **94.17%** | **93.78%** |
 
-Training metadata:
+| Actual class | Predicted Ham | Predicted Spam |
+| --- | ---: | ---: |
+| Ham | 886 | 8 |
+| Spam | 7 | 113 |
 
-Accuracy
+[View the confusion matrix](confusion_matrix.png)
 
-Dataset source
+These results describe one split of this SMS dataset. Performance on newer scams, other languages and email has not been measured. A Ham label cannot establish that a link is safe.
 
-Timestamp
+## Run locally
 
-💻 Web Interface
-Clean UI with:
+The repository includes the trained classifier and vectorizer. Use a trusted checkout because loading Python pickle files can execute code.
 
-Input box for prediction
+### Windows PowerShell
 
-Result with confidence
+```powershell
+git clone https://github.com/aaryan-rawal/SpamShield.git
+Set-Location SpamShield
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m app.app
+```
 
-NLP feature breakdown
+Open [localhost on port 5000](http://127.0.0.1:5000/). The first launch needs internet access to download missing NLTK resources. Local runs use in-memory rate limits when Redis is unset.
 
-Model info banner
+### Tests and model verification
 
-📂 Project Structure
-spamshield/
-│
-├── app/
-│   ├── app.py          # Flask backend + routes
-│   ├── pred.py         # Prediction logic
-│
-├── ml/
-│   ├── train.py        # Model training pipeline
-│   ├── prep.py         # NLP preprocessing
-│   ├── data_fetcher.py # Dataset loader (dynamic)
-│   ├── eval.py         # Evaluation metrics
-│
-├── data/
-│   ├── spam.csv        # Local fallback dataset
-│   ├── spam_cache.csv  # Cached dataset
-│
-├── model/
-│   ├── model.pkl       # Trained model
-│   ├── vec.pkl         # TF-IDF vectorizer
-│   ├── train_meta.json # Training metadata
-│
-├── templates/
-│   └── index.html      # Frontend UI
-│
-├── static/
-│   ├── style.css
-│   └── script.js
-│
-├── requirements.txt
-└── README.md
-⚙️ Installation & Setup
-# Clone project
-git clone <your-repo-link>
-cd spamshield
+Run these commands from the repository root in a separate PowerShell window.
 
-# Install dependencies
-pip install -r requirements.txt
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m ml.eval
+```
 
-# Train model
-python ml/train.py
+The [tests](tests/test_security.py) cover sample predictions, request validation, private routes and throttling. The [evaluation script](ml/eval.py) checks the cleaned dataset fingerprint, recomputes held-out metrics and compares them with the saved report.
 
-# Run server
-python app/app.py
-👉 Open: http://127.0.0.1:5000
+To retrain locally, run `python -m ml.train` using the virtual environment. This overwrites the classifier, vectorizer and metadata. Deploy the three files together after verifying the new results.
 
-📡 API Endpoints
-Method	Endpoint	Description
-GET	/	Web interface
-POST	/predict	Predict spam/ham
-GET	/history	Prediction history
-GET	/api/model-info	Model metadata
-POST	/api/refresh	Retrain model
-GET	/api/refresh-status	Check retrain status
-🧪 NLP Pipeline (Simplified)
-Lowercase text
+## HTTP API
 
-Replace patterns:
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Open the web application |
+| POST | `/predict` | Classify a JSON message |
+| GET | `/api/model-info` | Inspect training metadata and evaluation results |
+| GET | `/health` | Check whether the Flask process responds |
 
-URLs → __url__
+Example request from PowerShell with the local server running
 
-Phone → __phone__
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:5000/predict' -ContentType 'application/json' -Body '{"message":"Are we meeting at the library tomorrow evening?"}'
+```
 
-Money → __money__
+Example response
 
-Tokenization (NLTK)
-
-Stopword removal (spam-safe)
-
-POS tagging
-
-Lemmatization
-
-🌍 Dataset Handling Logic
-Priority order:
-
-Cached dataset (<24 hrs)
-
-UCI Dataset (online fetch)
-
-GitHub backup dataset
-
-Local CSV fallback
-
-📊 Sample Output
+```json
 {
-  "prediction": "spam",
-  "confidence": 0.97,
-  "keywords": ["free", "win", "__url__"],
-  "model_info": {
-    "accuracy": 0.982,
-    "trained_at": "2026-05-01"
-  }
+  "label": "Ham",
+  "confidence": 98.32,
+  "keywords": []
 }
-🚀 Future Improvements
-Deep Learning (LSTM / BERT)
+```
 
-Multilingual spam detection
+Confidence is the model score for this individual prediction, expressed as a percentage. Invalid messages return HTTP 400, oversized inputs 413, unsupported content types 415 and rate-limited requests 429.
 
-Email + SMS integration
+## Privacy and deployment
 
-Deployment on cloud (AWS / Render)
+- Flask processes the submitted text without writing message history to disk. The browser keeps the last 20 previews of up to 60 characters each in tab session storage. Use **Clear history** and clear the message field before sharing a device.
+- The web service exposes no public history or retraining route.
+- Gunicorn runs the Flask app on Render. Production requires a private `REDIS_URL` for prediction counters. Limits are 20 requests per minute and 100 per hour per observed IP. Proxy configuration determines which client address the app sees.
+- See [deployment and security settings](SECURITY-SETUP.md) for build commands, Redis configuration and trusted proxy settings.
 
-User authentication & dashboards
+<details>
+<summary>Earlier interface screenshots</summary>
 
-🏁 Conclusion
-SpamShield demonstrates a complete ML lifecycle system:
+[Spam result](screenshots/Screenshot%202026-05-04%20114820.png) · [Ham result](screenshots/Screenshot%202026-05-04%20114832.png) · [Light mode](screenshots/Screenshot%202026-05-04%20114901.png) · [Empty state](screenshots/Screenshot%202026-05-04%20114924.png)
 
-Data → Processing → Training → API → UI → Retraining
+</details>
 
-It is production-ready in architecture and suitable for real-world deployment with further scaling.
+## Team
 
-## 📸 Screenshots
+B.Tech project at GLA University, Mathura (2025–26)
 
-### 🌙 Dark Mode (Spam Detection)
-![Spam Detection](screenshots/Screenshot%202026-05-04%20114820.png)
-### 🌙 Dark Mode (Ham Detection)
-![Ham Detection](screenshots/Screenshot%202026-05-04%20114832.png)
-### ☀️ Light Mode UI
-![Light Mode](screenshots/Screenshot%202026-05-04%20114901.png)
-### 📊 Empty State
-![Empty State](screenshots/Screenshot%202026-05-04%20114924.png)
+Aaryan Rawal · Aditya Kumar · Aryan Prakash · Ram Prakash Pandey
