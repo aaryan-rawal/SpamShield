@@ -8,37 +8,25 @@ Upgrades over v1:
   • Spam-critical words (free, win, prize…) never removed as stopwords.
   • extract_nlp_features() for explainability in pred.py UI.
 """
-
 import re
 import nltk
 from nltk.tokenize import word_tokenize
 from nltk.corpus import stopwords, wordnet
 from nltk.stem import PorterStemmer, WordNetLemmatizer
 from nltk import pos_tag
-
-# ── Auto-download required NLTK assets once ───────────────────────────────
-_NEEDED = {
-    "tokenizers": ["punkt", "punkt_tab"],
-    "corpora":    ["stopwords", "wordnet", "omw-1.4"],
-    "taggers":    ["averaged_perceptron_tagger", "averaged_perceptron_tagger_eng"],
-}
-
 def _ensure():
-    for category, pkgs in _NEEDED.items():
-        for pkg in pkgs:
+    for path in ("tokenizers/punkt_tab","corpora/stopwords","corpora/wordnet","taggers/averaged_perceptron_tagger_eng"):
+        try:
+            nltk.data.find(path)
+        except LookupError:
             try:
-                nltk.data.find(f"{category}/{pkg}")
+                nltk.data.find(path+".zip")
             except LookupError:
-                nltk.download(pkg, quiet=True)
-
+                nltk.download(path.split("/")[-1],quiet=True,raise_on_error=True)
 _ensure()
-
-# ── Singleton resources ────────────────────────────────────────────────────
 _stemmer    = PorterStemmer()
 _lemmatizer = WordNetLemmatizer()
 _stops      = set(stopwords.words("english"))
-
-# Spam-signal words that look like stopwords — keep them
 _SPAM_SIGNALS = {
     "free", "win", "winner", "won", "prize", "cash", "money", "earn",
     "urgent", "claim", "offer", "call", "now", "click", "buy", "order",
@@ -46,16 +34,12 @@ _SPAM_SIGNALS = {
     "verify", "credit", "loan", "risk", "act", "subscribe",
 }
 _EFFECTIVE_STOPS = _stops - _SPAM_SIGNALS
-
-# ── Regex patterns ─────────────────────────────────────────────────────────
 _URL_RE     = re.compile(r"https?://\S+|www\.\S+", re.I)
 _PHONE_RE   = re.compile(r"\b(\+?[\d][\d\s\-\(\)]{6,}\d)\b")
 _MONEY_RE   = re.compile(r"[£$€¥]\s?\d[\d,\.]*|\b\d[\d,\.]*\s?(?:usd|gbp|eur|dollars?|pounds?)\b", re.I)
 _NUM_RE     = re.compile(r"\b\d+\b")
 _MULTI_EXCL = re.compile(r"!{2,}")
 _MULTI_QUES = re.compile(r"\?{2,}")
-
-
 def _normalise(text):
     text = _URL_RE.sub(" __url__ ", text)
     text = _MONEY_RE.sub(" __money__ ", text)
@@ -64,15 +48,11 @@ def _normalise(text):
     text = _MULTI_QUES.sub(" __multiques__ ", text)
     text = _NUM_RE.sub(" __num__ ", text)
     return text
-
-
 def _penn_to_wordnet(tag):
     if tag.startswith("J"): return wordnet.ADJ
     if tag.startswith("V"): return wordnet.VERB
     if tag.startswith("R"): return wordnet.ADV
     return wordnet.NOUN
-
-
 def clean(text, use_stemming=False):
     """
     Full NLP pipeline:
@@ -86,15 +66,12 @@ def clean(text, use_stemming=False):
     """
     if not isinstance(text, str) or not text.strip():
         return ""
-
     text = text.lower()
     text = _normalise(text)
-    text = re.sub(r"[^\w\s]", " ", text)  # keep underscores (in placeholders)
+    text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
-
     tokens = word_tokenize(text)
     tagged = pos_tag(tokens)
-
     processed = []
     for word, tag in tagged:
         if word in _EFFECTIVE_STOPS:
@@ -106,10 +83,7 @@ def clean(text, use_stemming=False):
         if use_stemming:
             lemma = _stemmer.stem(lemma)
         processed.append(lemma)
-
     return " ".join(processed)
-
-
 def extract_nlp_features(text):
     """Hand-crafted NLP feature dict for UI explainability layer."""
     raw   = text.lower()
@@ -133,8 +107,6 @@ def extract_nlp_features(text):
         "has_phone":       int(bool(_PHONE_RE.search(text))),
         "has_money":       int(bool(_MONEY_RE.search(text))),
     }
-
-
 if __name__ == "__main__":
     samples = [
         "FREE entry! Win a PRIZE now!!! Click here: http://win.com",
