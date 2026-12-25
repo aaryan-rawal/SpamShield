@@ -8,33 +8,27 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/session.css" />
 </head>
 <body>
-
   <div class="bg-grid"></div>
   <div class="orb orb-1"></div>
   <div class="orb orb-2"></div>
-
   <div class="wrapper">
-
-    <!-- ── Header ─────────────────────────────────────────────────────── -->
     <header class="header">
       <div class="logo">
         <span class="logo-icon">🛡</span>
         <span class="logo-text">SpamShield</span>
-
       </div>
       <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">
         <span class="toggle-icon" id="toggleIcon">🌙</span>
         <span class="toggle-label" id="toggleLabel">Dark Mode</span>
       </button>
     </header>
-
-    <!-- ── Input Card ─────────────────────────────────────────────────── -->
     <section class="card input-card">
       <label class="card-label" for="msgInput">Enter a message to analyse</label>
       <textarea
-        id="msgInput"
+        id="msgInput" maxlength="2000" autocomplete="off"
         class="msg-input"
         placeholder="Paste or type any SMS message here…"
         rows="4"
@@ -47,9 +41,8 @@
         </button>
         <button id="clearBtn" class="btn-ghost">Clear</button>
       </div>
+      <p id="notice" role="alert" hidden></p>
     </section>
-
-    <!-- ── Result Card ────────────────────────────────────────────────── -->
     <section class="card result-card" id="resultCard" hidden>
       <div class="result-header">
         <div class="verdict-badge" id="verdictBadge">—</div>
@@ -61,27 +54,23 @@
       <div class="conf-bar-wrap">
         <div class="conf-bar" id="confBar"></div>
       </div>
-
-      <!-- Spam keywords -->
       <div class="keywords-block" id="keywordsBlock" hidden>
         <span class="kw-label">⚠ Spam keywords detected:</span>
         <div class="kw-tags" id="kwTags"></div>
       </div>
-
-
     </section>
-
-    <!-- ── Quick Tests ────────────────────────────────────────────────── -->
     <section class="quick-tests">
       <p class="qt-label">Try a sample →</p>
       <button class="qt-btn" data-msg="WINNER!! As a valued network customer you have been selected to receive a £900 prize reward! To claim call 09061701461. Claim code KL341. Valid 12 hours only.">Spam Sample</button>
       <button class="qt-btn" data-msg="Hey! Are you coming to the study session this evening? Let me know by 6pm.">Ham Sample</button>
       <button class="qt-btn" data-msg="URGENT: Your account has been compromised. Verify now at http://secure-login.com or lose access permanently!">Phishing</button>
     </section>
-
-    <!-- ── History ────────────────────────────────────────────────────── -->
     <section class="card history-card">
-      <h2 class="history-title">Recent Predictions</h2>
+      <div class="history-head">
+        <h2 class="history-title">Recent Predictions</h2>
+        <button class="btn-ghost" id="clearHistory" type="button">Clear history</button>
+      </div>
+      <p class="session-note" id="sessionNote">This tab keeps the last 20 previews. Clear history before sharing your device.</p>
       <div class="table-wrap">
         <table class="history-table" id="historyTable">
           <thead>
@@ -93,29 +82,11 @@
               <th>Keywords</th>
             </tr>
           </thead>
-          <tbody id="historyBody">
-            {% if history %}
-              {% for row in history %}
-              <tr>
-                <td class="td-time">{{ row.timestamp }}</td>
-                <td class="td-msg">{{ row.message[:60] }}{% if row.message|length > 60 %}…{% endif %}</td>
-                <td><span class="pill pill-{{ row.result | lower }}">{{ row.result }}</span></td>
-                <td class="td-conf">{{ row.confidence }}</td>
-                <td class="td-kw">{{ row.keywords }}</td>
-              </tr>
-              {% endfor %}
-            {% else %}
-              <tr><td colspan="5" class="empty-row">No predictions yet — try one above!</td></tr>
-            {% endif %}
-          </tbody>
+          <tbody id="historyBody"></tbody>
         </table>
       </div>
     </section>
-
-
-
   </div>
-
-  <script src="/static/script.js"></script>
+  <script src="/static/script.js?v=3"></script>
 </body>
 </html>
